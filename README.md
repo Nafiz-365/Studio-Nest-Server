@@ -1,216 +1,279 @@
 # StudioNest Server
 
-StudioNest Server is the backend API for the StudioNest marketplace platform. It powers studio discovery, host management, reservations, and wishlist features for a companion frontend application.
+<div align="center">
 
-The service is built with Node.js, Express, and MongoDB, and it validates requests using Better Auth JWTs obtained from the frontend JWKS endpoint.
+![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=nodedotjs)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express)
+![MongoDB](https://img.shields.io/badge/MongoDB-6-47A248?logo=mongodb)
+![License](https://img.shields.io/badge/license-ISC-blue)
+
+**The authenticated REST API for the StudioNest creative workspace marketplace.**
+
+[Frontend Repository](https://github.com/Nafiz-365/Studio-Nest-Client) ·
+[Live Frontend](https://studio-nest-client.vercel.app/)
+
+</div>
 
 ## Overview
 
-This backend is responsible for:
+StudioNest Server provides public studio discovery plus protected operations for
+listing, booking, host management, and wishlists. It is an Express and MongoDB
+service that verifies Better Auth JWTs issued by the companion Next.js frontend.
 
-- Public studio catalog browsing and search
-- Host-owned studio creation, editing, and deletion
-- Booking request creation, validation, and host review
-- Booking cancellation and conflict prevention
-- User wishlist management
-- Startup data seeding and MongoDB index creation
-- Auth-protected ownership checks for sensitive actions
+The API includes ownership enforcement, booking validation, overlap protection,
+transactional host decisions, image validation, startup seeding, and MongoDB
+index creation.
 
-## Tech Stack
+## Features
 
-- Node.js 20+
-- Express 4
-- MongoDB with official MongoDB Node driver
-- `jose` for JWT/JWKS verification
-- `cors` and `dotenv`
-- `nodemon` for local development
+- Public studio directory, detail, and featured-studio endpoints
+- Category, text, price, sorting, and pagination filters
+- Protected studio creation, updates, and deletion
+- Owner-only listing management
+- Reservation validation with future-date and minimum-duration rules
+- Transactional guest and studio capacity checks
+- Double-booking prevention for pending and confirmed reservations
+- Host confirmation or decline workflow
+- User cancellation and booking-history endpoints
+- Authenticated per-user wishlists
+- Automatic demo data seeding and database index setup
+- Remote JWKS JWT verification through Better Auth
+- Local development authentication fallback behind an explicit environment flag
+
+## Technology
+
+| Area           | Technology                                    |
+| -------------- | --------------------------------------------- |
+| Runtime        | Node.js 20+                                   |
+| Framework      | Express 4                                     |
+| Database       | MongoDB                                       |
+| MongoDB driver | `mongodb` 6                                   |
+| Authentication | Better Auth JWT with `jose` JWKS verification |
+| Configuration  | `dotenv`                                      |
+| CORS           | `cors`                                        |
+| Development    | `nodemon`                                     |
 
 ## Project Structure
 
 ```text
-studio-nest-server/
-├── index.js            # API routes, validation, MongoDB logic, auth middleware
-├── seedData.js         # Seed studio catalog data
-├── .env.example        # Example environment variables
-├── .env                # Local environment file (not committed)
-├── package.json        # Project scripts and dependencies
-├── README.md           # Project documentation
-└── node_modules/       # Installed dependencies
+Studio-Nest-Server/
+├── index.js        Express app, auth middleware, routes, and MongoDB logic
+├── seedData.js     Initial studio catalog
+├── .env.example    Documented environment template
+├── package.json    Scripts and dependencies
+└── README.md       Project documentation
 ```
 
-## Features
+## Getting Started
 
-- MongoDB Atlas integration with automatic collection index creation
-- JWT-based auth with remote JWKS validation
-- Local-only dev authentication fallback (`ALLOW_DEV_AUTH_FALLBACK`) for testing
-- Protected access to owner-only listing and booking actions
-- Booking validation for:
-    - valid date and time format
-    - future bookings only
-    - minimum one-hour duration
-    - guest count validation
-    - overlapping booking checks for pending and confirmed reservations
-- Studio image validation for URLs and bounded base64 data URLs
-- Production-safe error handling
-- Pagination support for studio discovery requests
-- Auto-seeding when the `studios` collection is empty
-
-## Requirements
-
-Before running the project, make sure you have:
+### Prerequisites
 
 - Node.js 20 or newer
-- MongoDB connection access
-- A frontend app running with the configured `CLIENT_URL`
-- A valid Better Auth/JWKS setup for the frontend
+- npm
+- MongoDB or MongoDB Atlas
+- StudioNest frontend running at the configured `CLIENT_URL`
 
-## Installation
+### Installation
 
-```bash
+From a PowerShell terminal:
+
+```powershell
+cd C:\Users\hp\Desktop\Studio-Nest-Server
 npm install
-cp .env.example .env
+Copy-Item .env.example .env
+```
+
+Configure `.env`:
+
+```dotenv
+PORT=8000
+MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/?retryWrites=true&w=majority
+CLIENT_URL=http://localhost:3000
+ALLOW_DEV_AUTH_FALLBACK=false
+NODE_ENV=development
+```
+
+Start the API:
+
+```powershell
 npm run dev
 ```
 
-For production mode:
+The server is available at [http://localhost:8000](http://localhost:8000).
 
-```bash
+For production:
+
+```powershell
 npm start
-```
-
-The server listens on:
-
-```text
-http://localhost:8000
 ```
 
 ## Environment Variables
 
-Create a `.env` file using the `.env.example` template.
+| Variable                  | Required | Description                                           |
+| ------------------------- | :------: | ----------------------------------------------------- |
+| `PORT`                    |    No    | API port; defaults to `8000`                          |
+| `MONGODB_URI`             |   Yes    | MongoDB connection string                             |
+| `CLIENT_URL`              |   Yes    | Frontend origin used for CORS and JWKS lookup         |
+| `ALLOW_DEV_AUTH_FALLBACK` |    No    | Enables the local-only demo fallback; default `false` |
+| `NODE_ENV`                |    No    | Set to `development` or `production`                  |
 
-| Variable                  | Required | Description                                               |
-| ------------------------- | :------: | --------------------------------------------------------- |
-| `PORT`                    |    No    | API port, defaults to `8000`                              |
-| `MONGODB_URI`             |   Yes    | MongoDB connection string                                 |
-| `CLIENT_URL`              |   Yes    | Frontend base URL used for CORS and JWKS lookup           |
-| `ALLOW_DEV_AUTH_FALLBACK` |    No    | Enables local-only non-production fallback authentication |
-| `NODE_ENV`                |    No    | Usually set to `development` or `production`              |
+Keep `ALLOW_DEV_AUTH_FALLBACK=false` outside local development. Never commit
+`.env`, database credentials, or tokens.
 
-Important:
+## Authentication
 
-- Keep `ALLOW_DEV_AUTH_FALLBACK=false` outside local development.
-- Never commit secrets, credentials, or database URLs to source control.
-
-## Authentication Model
-
-Protected routes verify the incoming JWT by fetching the frontend JWKS from:
+Protected routes require:
 
 ```text
-${CLIENT_URL}/api/auth/jwks
+Authorization: Bearer <Better Auth JWT>
 ```
 
-The API enforces ownership checks before allowing:
+The server retrieves signing keys from:
 
-- studio edits
-- studio deletion
-- booking cancellation by the user
-- host booking decisions
-- wishlist updates
-- host listing access
+```text
+<CLIENT_URL>/api/auth/jwks
+```
 
-This keeps sensitive operations tied to the authenticated account rather than trusting client-side values alone.
+The JWT must contain a valid `email` claim. Ownership is then enforced against
+studio and booking records rather than trusting user-supplied values.
 
-## API Endpoints
+In development only, `ALLOW_DEV_AUTH_FALLBACK=true` permits:
 
-| Method   | Endpoint                     | Auth | Purpose                                       |
-| -------- | ---------------------------- | :--: | --------------------------------------------- |
-| `GET`    | `/`                          |  No  | Health check                                  |
-| `POST`   | `/seed-studios`              |  No  | Seed the studio collection when empty         |
-| `GET`    | `/studios`                   |  No  | Browse and filter studios                     |
-| `GET`    | `/featured-studios`          |  No  | Return the top six highest-rated studios      |
-| `GET`    | `/studio/:id`                |  No  | Fetch one studio by MongoDB `_id` or app ID   |
-| `POST`   | `/add-studio`                | JWT  | Create a new studio listing                   |
-| `PATCH`  | `/studio/:id`                | JWT  | Update editable studio data                   |
-| `DELETE` | `/studio/:id`                | JWT  | Remove a studio and cancel pending bookings   |
-| `POST`   | `/booking`                   | JWT  | Create a new reservation request              |
-| `GET`    | `/my-bookings/:email`        | JWT  | Fetch bookings for the authenticated user     |
-| `GET`    | `/host-bookings`             | JWT  | Fetch booking requests for host-owned studios |
-| `PATCH`  | `/booking/:id/cancel`        | JWT  | Cancel a pending booking                      |
-| `PATCH`  | `/booking/:id/host-decision` | JWT  | Confirm or decline a booking request          |
-| `DELETE` | `/my-bookings/:id`           | JWT  | Remove a booking record                       |
-| `GET`    | `/my-studios/:email`         | JWT  | Fetch studios owned by the authenticated host |
-| `GET`    | `/wishlist/:email`           | JWT  | Read saved studio IDs for a user              |
-| `POST`   | `/wishlist`                  | JWT  | Add or remove a studio from the wishlist      |
+- `demo-token`, or
+- a valid bearer token paired with `x-user-email`
 
-### Studio Search and Filtering
+The fallback is automatically unavailable when `NODE_ENV=production`.
 
-`GET /studios` supports these query parameters:
+## API Reference
 
-- `category`
-- `search`
-- `minPrice`
-- `maxPrice`
-- `sort`
-- `page`
-- `limit`
+### Health and Seeding
 
-Supported sort values:
+| Method | Endpoint        | Auth | Description                             |
+| ------ | --------------- | :--: | --------------------------------------- |
+| `GET`  | `/`             |  No  | API health information                  |
+| `POST` | `/seed-studios` |  No  | Seed studios if the collection is empty |
 
-- `price_asc`
-- `price_desc`
-- `rating_desc`
-- `newest`
+### Studios
+
+| Method   | Endpoint             | Auth | Description                                         |
+| -------- | -------------------- | :--: | --------------------------------------------------- |
+| `GET`    | `/studios`           |  No  | Browse, filter, sort, and paginate studios          |
+| `GET`    | `/featured-studios`  |  No  | Return the top six featured studios                 |
+| `GET`    | `/studio/:id`        |  No  | Fetch a studio by MongoDB `_id` or application `id` |
+| `POST`   | `/add-studio`        | JWT  | Create a listing                                    |
+| `PATCH`  | `/studio/:id`        | JWT  | Update fields owned by the authenticated host       |
+| `DELETE` | `/studio/:id`        | JWT  | Delete a listing and cancel pending studio bookings |
+| `GET`    | `/my-studios/:email` | JWT  | Fetch the authenticated host's listings             |
+
+### Bookings
+
+| Method   | Endpoint                     | Auth | Description                                |
+| -------- | ---------------------------- | :--: | ------------------------------------------ |
+| `POST`   | `/booking`                   | JWT  | Create a pending reservation               |
+| `GET`    | `/my-bookings/:email`        | JWT  | Fetch the authenticated user's bookings    |
+| `PATCH`  | `/booking/:id/cancel`        | JWT  | Cancel a pending booking owned by the user |
+| `PATCH`  | `/booking/:id/host-decision` | JWT  | Confirm or decline a host-owned request    |
+| `DELETE` | `/my-bookings/:id`           | JWT  | Permanently remove the user's booking      |
+| `GET`    | `/host-bookings`             | JWT  | Fetch requests for the host's studios      |
+
+### Wishlist
+
+| Method | Endpoint           | Auth | Description                               |
+| ------ | ------------------ | :--: | ----------------------------------------- |
+| `GET`  | `/wishlist/:email` | JWT  | Fetch the authenticated user's studio IDs |
+| `POST` | `/wishlist`        | JWT  | Add or remove a saved studio              |
+
+## Studio Discovery
+
+`GET /studios` supports:
+
+| Parameter  | Example        | Description                                                            |
+| ---------- | -------------- | ---------------------------------------------------------------------- |
+| `category` | `Photo Studio` | Exact category; `All` returns all categories                           |
+| `search`   | `podcast`      | Case-insensitive title, location, city, description, or amenity search |
+| `minPrice` | `50`           | Minimum hourly rate                                                    |
+| `maxPrice` | `250`          | Maximum hourly rate                                                    |
+| `sort`     | `rating_desc`  | `price_asc`, `price_desc`, `rating_desc`, or `newest`                  |
+| `page`     | `1`            | Page number; defaults to `1`                                           |
+| `limit`    | `24`           | Page size; defaults to `24` and is capped at `100`                     |
 
 Example:
 
 ```text
-/studios?page=1&limit=24&sort=rating_desc
+GET /studios?page=1&limit=24&category=Podcast%20Lounge&sort=rating_desc
 ```
 
-Without pagination, the endpoint returns a raw array of studios for compatibility with the existing client.
+Without `limit`, the endpoint returns a compatibility array. With `limit`, it
+returns studios and pagination metadata:
 
-## Database Collections
+```json
+{
+    "data": [],
+    "pagination": {
+        "page": 1,
+        "limit": 24,
+        "total": 0,
+        "totalPages": 0
+    }
+}
+```
 
-The server uses MongoDB collections for the following data:
+## Booking Rules
 
-- `studios` — studio listings, host data, images, reviews, and details
-- `bookings` — bookings, statuses, date/time slots, and cancellation metadata
-- `wishlists` — saved studio IDs per normalized user email
+- Date must use `YYYY-MM-DD`
+- Time must use 24-hour `HH:MM`
+- The booking date cannot be in the past
+- Duration must be at least one hour
+- Guest count must be at least one and may not exceed studio capacity
+- Pending and confirmed bookings block overlapping time ranges
+- Costs use hourly rate, an 8% service fee, and the studio deposit
 
-Startup logic creates indexes for:
+The API creates bookings as `Pending`. Hosts can confirm or decline them.
 
-- owner-specific studio lookup
-- category and rate filtering
-- booking collision detection
-- user booking retrieval
-- wishlist lookup
+## MongoDB
 
-## Seed Data
+The database name is `studionest`. Collections are:
 
-The application automatically seeds demo studios when the `studios` collection is empty. The seed data comes from `seedData.js` and contains production-style studio examples such as photo studios, film stages, and podcast lounges.
+- `studios` - listing details, host ownership, images, and reviews
+- `bookings` - reservation inputs, calculated costs, and status history
+- `wishlists` - normalized email and saved studio IDs
 
-## Security and Validation
+Startup creates indexes for owner lookup, category/rate filtering, studio/date
+booking queries, user history, and wishlist uniqueness. When the studios
+collection is empty, the server seeds `seedData.js` automatically.
 
-The backend includes several safeguards:
+## Validation and Security
 
-- JWT verification through remote JWKS
-- Owner-only access enforcement for listing and booking actions
-- Restricted editable fields for studio updates
-- validation of booking date/time inputs
-- overlap protection for concurrent reservations
-- restricted image formats and size constraints
-- bounded JSON size (`10mb`)
-- production-safe server error responses
+- JSON payload limit of `10mb`
+- Remote JWT verification through Better Auth JWKS
+- Owner checks for studio edits and deletions
+- Restricted studio update fields
+- Booking date, time, duration, guest, and capacity validation
+- Atomic booking and host-decision transactions
+- HTTP and HTTPS studio images only
+- JPEG, PNG, and WebP data URL support with bounded payload size
+- One to six images per listing
+- Production responses hide internal error details
 
-## Production Checklist
+## NPM Scripts
 
-1. Set a valid `MONGODB_URI` and `CLIENT_URL`.
-2. Keep `ALLOW_DEV_AUTH_FALLBACK=false` in production.
-3. Use the real frontend origin in CORS configuration.
-4. Run the app with `npm start` in deployment.
-5. Ensure the frontend points to the deployed API endpoint.
-6. Never commit `.env`, secrets, or credentials.
+```powershell
+npm run dev  # Start with nodemon
+npm start    # Start the API with Node.js
+```
 
-## Notes
+This repository does not currently define automated test or lint scripts.
 
-This project is designed to work with a frontend application that handles the user session and proxies API requests securely. The server is intentionally strict about ownership validation and reservation integrity so that listing operations and bookings remain consistent.
+## Deployment Checklist
+
+1. Create an Atlas or hosted MongoDB database.
+2. Set `MONGODB_URI` in the deployment environment.
+3. Set `CLIENT_URL` to the deployed frontend origin.
+4. Set `NODE_ENV=production`.
+5. Leave `ALLOW_DEV_AUTH_FALLBACK=false`.
+6. Configure the frontend `BETTER_AUTH_URL`, API proxy, and CORS origin.
+7. Deploy with `npm start`.
+
+## Related Repository
+
+- Frontend: [StudioNest Client](https://github.com/Nafiz-365/Studio-Nest-Client)
